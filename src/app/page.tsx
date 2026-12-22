@@ -1,3 +1,4 @@
+import { CalculatorLoader } from "@/components/calculator-loader";
 import { CostLabel } from "@/components/cost-label";
 import { APP_NAME, BRAND_NAME } from "@/lib/constants";
 
@@ -17,17 +18,18 @@ export default function Home() {
             Most teams pick one model at launch and never revisit it. Describe
             your workload and see which cheaper models would do the same job.
           </p>
-          <p className="mt-8 inline-block border-2 border-ink px-4 py-3 font-semibold">
-            The calculator is being built this week.
-          </p>
-          <p className="mt-4 text-ink-soft">
+          <p className="mt-6 text-ink-soft">
             Free, with no login. You&rsquo;ll see your results before we ask
-            for an email.
+            for anything.
           </p>
         </div>
 
         <CostLabel />
       </main>
+
+      <section aria-label="Calculator" className="pb-16">
+        <CalculatorLoader />
+      </section>
 
       <footer className="py-8 text-sm text-ink-soft">
         {APP_NAME} is a free tool from {BRAND_NAME}, a fictional company created
