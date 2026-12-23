@@ -28,6 +28,7 @@ const envSchema = z.object({
   BREVO_SENDER_EMAIL: z.email().optional(),
   BREVO_SENDER_NAME: z.string().default("ModelDiet"),
   RESEND_API_KEY: z.string().optional(),
+  RESEND_FROM_EMAIL: z.email().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -54,4 +55,14 @@ export function parseEnv(source: EnvSource = process.env): Env {
 /** The intake needs both the switch and a key. Otherwise the app uses the manual form. */
 export function isAiIntakeAvailable(env: Env): boolean {
   return env.AI_INTAKE_ENABLED && env.GROQ_API_KEY !== undefined;
+}
+
+/** Like parseEnv, but a misconfigured deployment turns features off instead of crashing the page. */
+export function safeEnv(source: EnvSource = process.env): Env | null {
+  try {
+    return parseEnv(source);
+  } catch (error) {
+    console.error(String(error));
+    return null;
+  }
 }
