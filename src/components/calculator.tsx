@@ -87,6 +87,11 @@ export function Calculator() {
             errors={errors[index] ?? {}}
             canRemove={drafts.length > 1}
             onChange={(next) => update(drafts.map((d, i) => (i === index ? next : d)))}
+            onDuplicate={
+              drafts.length < MAX_LINES
+                ? () => update([...drafts.slice(0, index + 1), { ...draft }, ...drafts.slice(index + 1)])
+                : null
+            }
             onRemove={() => {
               update(drafts.filter((_, i) => i !== index));
               setErrors(errors.filter((_, i) => i !== index));

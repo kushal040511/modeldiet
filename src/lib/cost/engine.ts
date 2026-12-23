@@ -335,3 +335,27 @@ export function analyzeWorkload(lines: WorkloadLine[], asOf: string): CostReport
     assumptions: ASSUMPTIONS,
   };
 }
+
+export type Lever = "downgrade" | "routing" | "caching" | "batch";
+
+export const LEVER_LABELS: Record<Lever, string> = {
+  downgrade: "Model switch",
+  routing: "Routing",
+  caching: "Prompt caching",
+  batch: "Batch or off-peak",
+};
+
+/** Dollars each lever saves across all lines. Adds up to the report's monthly savings, give or take rounding. */
+export function leverBreakdown(report: CostReport): Record<Lever, number> {
+  const totals: Record<Lever, number> = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
+  for (const line of report.lines) {
+    for (const step of line.steps) {
+      const lever: Lever =
+        step.key === "model" ? (line.plan === "route" ? "routing" : "downgrade") : step.key;
+      totals[lever] += step.monthlySavings;
+    }
+  }
+  return Object.fromEntries(
+    Object.entries(totals).map(([lever, value]) => [lever, Math.round(value * 100) / 100]),
+  ) as Record<Lever, number>;
+}

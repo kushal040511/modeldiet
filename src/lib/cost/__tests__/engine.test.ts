@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   analyzeLine,
   analyzeWorkload,
+  leverBreakdown,
   METERLINE_DISCOUNT,
   UnknownModelError,
 } from "@/lib/cost/engine";
@@ -234,5 +235,20 @@ describe("report", () => {
 
   it("rejects a model that isn't in the catalog", () => {
     expect(() => analyzeLine(line({ model: "gpt-unknown" }), TODAY)).toThrow(UnknownModelError);
+  });
+});
+
+describe("leverBreakdown", () => {
+  it("splits savings by lever and adds up to the total", () => {
+    const report = analyzeWorkload(
+      [line(), line({ provider: "anthropic", model: "claude-fable-5-2", taskType: "code_generation", qualityRequirement: "must_stay_frontier" })],
+      TODAY,
+    );
+    const levers = leverBreakdown(report);
+    const sum = Object.values(levers).reduce((a, b) => a + b, 0);
+
+    expect(Math.abs(sum - report.monthlySavings)).toBeLessThanOrEqual(0.06);
+    expect(levers.routing).toBeGreaterThan(0);
+    expect(levers.downgrade).toBeGreaterThan(0);
   });
 });
