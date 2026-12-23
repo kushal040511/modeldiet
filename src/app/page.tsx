@@ -1,6 +1,14 @@
 import { CalculatorLoader } from "@/components/calculator-loader";
 import { CostLabel } from "@/components/cost-label";
 import { APP_NAME, BRAND_NAME } from "@/lib/constants";
+import { isAiIntakeAvailable, safeEnv } from "@/lib/env";
+import { getDatabase } from "@/lib/server/db";
+
+/** The AI box shows only when it can work: switch on, key set, and a database to enforce the spend cap. */
+function aiIntakeIsOn(): boolean {
+  const env = safeEnv();
+  return env !== null && isAiIntakeAvailable(env) && getDatabase(env) !== null;
+}
 
 export default function Home() {
   return (
@@ -28,7 +36,7 @@ export default function Home() {
       </main>
 
       <section aria-label="Calculator" className="pb-16">
-        <CalculatorLoader />
+        <CalculatorLoader aiIntakeAvailable={aiIntakeIsOn()} />
       </section>
 
       <footer className="py-8 text-sm text-ink-soft">

@@ -13,6 +13,6 @@ const Calculator = dynamic(() => import("@/components/calculator").then((m) => m
   ),
 });
 
-export function CalculatorLoader() {
-  return <Calculator />;
+export function CalculatorLoader({ aiIntakeAvailable }: { aiIntakeAvailable: boolean }) {
+  return <Calculator aiIntakeAvailable={aiIntakeAvailable} />;
 }

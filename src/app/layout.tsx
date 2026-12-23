@@ -11,7 +11,10 @@ const bricolage = localFont({
   variable: "--font-bricolage",
 });
 
+const siteUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: `${APP_NAME}: find the waste in your LLM bill`,
   description:
     "A free tool for teams building on LLM APIs. See which cheaper models and pricing options would cut your bill.",
