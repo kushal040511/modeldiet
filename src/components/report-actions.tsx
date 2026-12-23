@@ -140,7 +140,7 @@ export function ReportActions({ lines, band }: { lines: WorkloadLine[]; band: Sa
         )}
       </div>
 
-      <p role="status" className={`font-semibold ${message?.error ? "text-tomato" : ""}`}>{message?.text}</p>
+      <p role="status" className={`font-semibold ${message?.error ? "inline-block bg-white px-2 py-1 text-tomato" : ""}`}>{message?.text}</p>
     </div>
   );
 }
