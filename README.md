@@ -60,7 +60,7 @@ The home page is prerendered, so changing an environment variable needs a redepl
 
 ## Decisions
 
-1. **The engine is deterministic code; the LLM only fills the form.** An engineer who manages an LLM budget has to be able to check every number. The model reads text, the user reviews it, and plain TypeScript with 155 tests does the maths. The cost: the AI can't handle anything the form can't express.
+1. **The engine is deterministic code; the LLM only fills the form.** An engineer who manages an LLM budget has to be able to check every number. The model reads text, the user reviews it, and plain TypeScript with 157 tests does the maths. The cost: the AI can't handle anything the form can't express.
 2. **Model switching and routing are alternatives, not stacked.** For each line the engine prices "switch to model X" and "route the easy share to model Y" and keeps the cheaper one; caching and batch are then priced on the chosen model's rates. Stacking them would double-count savings. The cost: a mixed strategy that could be slightly cheaper is never shown.
 3. **Meterline's 20% discount is shown separately and never counted as savings.** Otherwise every report would look like a win and the "you're already efficient" result would never appear. It costs some headline numbers, but it keeps the tool honest, and the people I interviewed said honesty is the main thing they need.
 4. **Quality tiers are a published judgement, not a benchmark score.** Each model is placed A–D per task type in `MODEL_TIERS.md` with sources, and a "must stay frontier" requirement only allows tier A switches and never routes. Tiers are coarse and will date, so every recommendation tells the user to test on 10–20 of their own prompts first.

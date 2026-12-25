@@ -1,6 +1,6 @@
 # Tests
 
-Run them with `npm run test` (155 tests in 13 files). Run one file with `npx vitest run <path>`. They use Vitest, need no API keys or network, and run in CI on every push to `main`.
+Run them with `npm run test` (157 tests in 13 files). Run one file with `npx vitest run <path>`. They use Vitest, need no API keys or network, and run in CI on every push to `main`.
 
 ## Pricing catalog — `src/lib/pricing/__tests__/catalog.test.ts`
 
@@ -21,6 +21,7 @@ Run them with `npm run test` (155 tests in 13 files). Run one file with `npx vit
 
 - **No double counting:** for every task and quality requirement, the waterfall steps add up to the total saving.
 - **Caching uses the new model's prices**, not the old model's.
+- **Switch and routing are separate steps:** when the plan moves to a new main model and also routes easy requests, the waterfall shows "Switch model" then "Route easy requests", each starting from the cost the previous one left, and the lever chart credits both.
 - **Never a negative saving:** checked for all 21 models × 6 tasks × 3 requirements.
 - **"Must stay frontier"** never routes and only switches to tier A models, but still finds a cheaper tier A model when there is one.
 - **Context window:** a 200,000-token workload is never sent to a 131,072-token Groq model.

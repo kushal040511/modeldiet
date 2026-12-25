@@ -252,3 +252,32 @@ describe("leverBreakdown", () => {
     expect(levers.downgrade).toBeGreaterThan(0);
   });
 });
+
+describe("routing from a new main model", () => {
+  // The SaaS support bot example: a frontier chat model where "good enough" is fine.
+  const bot = line({ requestsPerMonth: 150_000, avgInputTokens: 2_500, avgOutputTokens: 350, batchableShare: 0 });
+
+  it("shows the switch and the routing as separate steps when the main model changes", () => {
+    const result = analyzeLine(bot, TODAY);
+    expect(result.plan).toBe("route");
+    expect(result.recommendedModel.model).not.toBe(bot.model);
+
+    const [switchStep, routeStep] = result.steps;
+    expect(switchStep).toMatchObject({ key: "model", applied: true });
+    expect(routeStep).toMatchObject({ key: "routing", applied: true });
+    expect(switchStep.monthlySavings).toBeGreaterThan(0);
+    expect(routeStep.monthlySavings).toBeGreaterThan(0);
+    // The routing step starts from the cost the switch left, so the two add up to the combined change.
+    expect(routeStep.monthlySavings).toBeCloseTo(switchStep.monthlyCostAfter - routeStep.monthlyCostAfter, 2);
+    expect(result.oneSentenceReason).toMatch(/^Switching to /);
+  });
+
+  it("credits both the downgrade and the routing lever, and still adds up", () => {
+    const report = analyzeWorkload([bot], TODAY);
+    const levers = leverBreakdown(report);
+    expect(levers.downgrade).toBeGreaterThan(0);
+    expect(levers.routing).toBeGreaterThan(0);
+    const sum = Object.values(levers).reduce((a, b) => a + b, 0);
+    expect(Math.abs(sum - report.monthlySavings)).toBeLessThanOrEqual(0.05);
+  });
+});

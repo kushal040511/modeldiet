@@ -32,7 +32,7 @@ export class UnknownModelError extends Error {
   }
 }
 
-export type StepKey = "model" | "caching" | "batch";
+export type StepKey = "model" | "routing" | "caching" | "batch";
 
 export interface WaterfallStep {
   key: StepKey;
@@ -190,7 +190,13 @@ function tierNote(tier: QualityTier | null): string {
   return tier ? `Tier ${tier}: ${TIER_NOTES[tier]}` : "No current public score for this task";
 }
 
-function reasonFor(plan: Plan, line: WorkloadLine, baseline: number, optimized: number): string {
+function reasonFor(
+  plan: Plan,
+  line: WorkloadLine,
+  current: CatalogModel,
+  baseline: number,
+  optimized: number,
+): string {
   const task = TASK_TYPE_LABELS[line.taskType].toLowerCase();
   const requirement = QUALITY_REQUIREMENT_LABELS[line.qualityRequirement].toLowerCase();
   const pct = baseline > 0 ? Math.round(((baseline - optimized) / baseline) * 100) : 0;
@@ -200,7 +206,11 @@ function reasonFor(plan: Plan, line: WorkloadLine, baseline: number, optimized: 
     return `${primary.model.displayName} is tier ${primary.model.tiers[line.taskType]} for ${task}, which meets "${requirement}", and cuts this line's cost by ${pct}%.`;
   }
   if (plan.kind === "route") {
-    return `Sending an estimated ${Math.round(easy.share * 100)}% of easier requests to ${easy.model.displayName} and keeping the rest on ${primary.model.displayName} cuts this line's cost by ${pct}%.`;
+    const share = `${Math.round(easy.share * 100)}% of easier requests`;
+    if (primary.model !== current) {
+      return `Switching to ${primary.model.displayName} (tier ${primary.model.tiers[line.taskType]} for ${task}) and sending an estimated ${share} to ${easy.model.displayName} cuts this line's cost by ${pct}%.`;
+    }
+    return `Sending an estimated ${share} to ${easy.model.displayName} and keeping the rest on ${primary.model.displayName} cuts this line's cost by ${pct}%.`;
   }
   return pct > 0
     ? `Your current model is already the best fit; the savings come from how you call it.`
@@ -234,6 +244,51 @@ function alternativesFor(
     });
 }
 
+/**
+ * The first part of the waterfall. A plan that routes from a model other than the user's current one
+ * is really two changes, so it is shown as two steps: switch all traffic to the new main model, then
+ * route the easy share. Each step starts from the cost the previous one left, so nothing is counted twice.
+ */
+function modelSteps(
+  chosen: Plan,
+  line: WorkloadLine,
+  current: CatalogModel,
+  baseline: number,
+  afterModel: number,
+  asOf: string,
+): WaterfallStep[] {
+  const plain = () => ({ useCache: false, useBatch: false });
+  if (chosen.kind === "keep") {
+    return [{ key: "model", label: "Switch model", monthlyCostAfter: cents(baseline), monthlySavings: 0, applied: false, detail: "Keeps your current model." }];
+  }
+  if (chosen.kind === "switch") {
+    return [{ key: "model", label: "Switch model", monthlyCostAfter: cents(afterModel), monthlySavings: cents(baseline - afterModel), applied: true, detail: reasonFor(chosen, line, current, baseline, afterModel) }];
+  }
+  const [primary, easy] = chosen.legs;
+  const routeStep = (from: number): WaterfallStep => ({
+    key: "routing",
+    label: "Route easy requests",
+    monthlyCostAfter: cents(afterModel),
+    monthlySavings: cents(from - afterModel),
+    applied: true,
+    detail: `Sends an estimated ${Math.round(easy.share * 100)}% of easier requests to ${easy.model.displayName}.`,
+  });
+  if (primary.model === current) return [routeStep(baseline)];
+
+  const switched = planCost({ kind: "switch", legs: [{ model: primary.model, share: 1 }] }, line, asOf, plain);
+  return [
+    {
+      key: "model",
+      label: "Switch model",
+      monthlyCostAfter: cents(switched),
+      monthlySavings: cents(baseline - switched),
+      applied: true,
+      detail: `Moves all traffic to ${primary.model.displayName}, tier ${primary.model.tiers[line.taskType]} for this task.`,
+    },
+    routeStep(switched),
+  ];
+}
+
 export function analyzeLine(line: WorkloadLine, asOf: string): LineResult {
   const current = getModel(line.provider, line.model);
   if (!current) throw new UnknownModelError(line.provider, line.model);
@@ -261,14 +316,7 @@ export function analyzeLine(line: WorkloadLine, asOf: string): LineResult {
   const offPeakOnly = chosen.legs.every((leg) => !leg.model.batch && leg.model.offPeak);
 
   const steps: WaterfallStep[] = [
-    {
-      key: "model",
-      label: chosen.kind === "route" ? "Route easy requests" : "Switch model",
-      monthlyCostAfter: cents(afterModel),
-      monthlySavings: cents(baseline - afterModel),
-      applied: chosen.kind !== "keep",
-      detail: chosen.kind === "keep" ? "Keeps your current model." : reasonFor(chosen, line, baseline, afterModel),
-    },
+    ...modelSteps(chosen, line, current, baseline, afterModel, asOf),
     {
       key: "caching",
       label: "Prompt caching",
@@ -304,7 +352,7 @@ export function analyzeLine(line: WorkloadLine, asOf: string): LineResult {
     plan: chosen.kind,
     recommendedModel: ref(chosen.legs[0].model, line),
     routedModel: routed ? { ...ref(routed.model, line), share: routed.share } : null,
-    oneSentenceReason: reasonFor(chosen, line, baseline, optimized),
+    oneSentenceReason: reasonFor(chosen, line, current, baseline, optimized),
     topThreeAlternatives: alternativesFor(chosen, plans, line, current, optimized, asOf),
     withMeterlineMonthly: cents(optimized * (1 - METERLINE_DISCOUNT)),
   };
@@ -350,8 +398,7 @@ export function leverBreakdown(report: CostReport): Record<Lever, number> {
   const totals: Record<Lever, number> = { downgrade: 0, routing: 0, caching: 0, batch: 0 };
   for (const line of report.lines) {
     for (const step of line.steps) {
-      const lever: Lever =
-        step.key === "model" ? (line.plan === "route" ? "routing" : "downgrade") : step.key;
+      const lever: Lever = step.key === "model" ? "downgrade" : step.key;
       totals[lever] += step.monthlySavings;
     }
   }
