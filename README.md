@@ -2,7 +2,7 @@
 
 ModelDiet is a free, no-login tool for engineers and founders who build on LLM APIs. Describe a workload in plain English or fill in a short form, and it shows which cheaper models, routing, prompt caching and batch pricing could cut the bill, with the maths shown. It's a lead-generation tool for Meterline (fictional), so big savings lead to a call and small ones get an honest "you're already efficient".
 
-**Live URL:** [TODO]
+**Live URL:** https://modeldiet.vercel.app
 **Demo video:** [TODO]
 
 ## Screenshots
